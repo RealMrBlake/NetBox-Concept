@@ -1,163 +1,149 @@
 # netbox-rack-concept
 
-Rack-Blaupausen für NetBox 4.6 und 4.7. Ein „Rack Konzept" ist ein vollständig geplantes Rack
-samt Einbauten — aber **kein** echtes Rack und **keine** echten Geräte. Konzepte tauchen
-deshalb weder in der Rack-Liste noch in der Geräte-Liste auf, verfälschen keine
-Auslastungs-Auswertungen und belegen keine Seriennummern oder IP-Adressen.
+Rack blueprints for NetBox 4.6 and 4.7. A rack concept is a fully planned rack including
+its equipment, but it is **not** a real rack and contains **no** real devices. Concepts
+therefore don't appear in the rack or device lists, don't distort utilization reports, and
+don't use up serial numbers or IP addresses.
 
-Wenn die Planung steht, wird das Konzept per Knopfdruck in echte NetBox-Objekte
-überführt — ein Mal oder gleich zwanzig Mal.
+Once the plan is final, you can turn the concept into real NetBox objects, once or twenty
+times over.
 
-## Was das Plugin kann
+## Features
 
-| Weg | Wo |
+| Task | Where |
 |---|---|
-| Echtes Rack → Konzept | Button **„Copy to concept"** auf der Rack-Detailseite. Größe des Konzept-Racks (Breite, Höhe, Startunit) ist dabei frei wählbar; Geräte, die in der gewählten Größe keinen Platz mehr finden, werden ausgelassen und als Warnung gemeldet |
-| Konzept → Konzept (Variante) | Button **„Clone concept"** auf der Konzept-Detailseite |
-| 2 Konzepte → 1 größeres Konzept | Button **„Merge"** im Menü bzw. **„Merge with another"** auf der Konzept-Detailseite — stapelt z.B. zwei halbhohe Racks zu einem vollen; das obere Konzept wird um die Höhe des unteren nach oben verschoben, beide Quellen bleiben unverändert |
-| 2 echte Racks → 1 neues Konzept | Button **„Merge into concept"** über der echten Rack-Liste. Zwei Racks per Checkbox auswählen (wie bei jeder anderen Bulk-Aktion) und auf den Button klicken — vorausgefüllt landet man auf derselben Merge-Maske wie oben, diesmal direkt mit den zwei echten Racks als Quelle |
-| Konzept → echte Racks (n-fach) | Button **„Deploy to NetBox"**, mit Namensschema `DC1-R{n:02d}` |
-| Konzept von Hand anlegen | Menü **Rack Concepts → Rack Concepts → +** |
+| Real rack → concept | **Copy to concept** on the rack page. You can choose a different width, height and starting unit; devices that no longer fit are left out and reported as warnings. |
+| Concept → concept (variant) | **Clone concept** on the concept page |
+| Two concepts → one larger concept | **Merge** in the menu, or **Merge with another** on the concept page. Stacks, for example, two half-height racks into a full one. The upper concept is shifted up by the height of the lower one; both sources stay unchanged. |
+| Two real racks → one new concept | Select two racks in the rack list and click **Merge into concept** |
+| Concept → real racks (any number) | **Deploy to NetBox**, with a naming pattern such as `DC1-R{n:02d}` |
+| Restore the cabling of an existing concept | **Restore cabling** on the concept page |
+| Create a concept from scratch | **Rack Concepts → Rack Concepts → +** in the menu |
 
-Dazu:
+Also included:
 
-* **Elevation mit Drag & Drop** – Geräte per Maus verschieben, auch von der
-  Front- in die Rear-Ansicht ziehen (und umgekehrt), um sie auf die andere Seite
-  umzuhängen. Alles serverseitig validiert; ein ungültiger Zug wird abgelehnt und
-  ändert nichts.
-* **Geräte mit Bild und Text** – ist am Gerätetyp ein Front-/Rear-Bild hinterlegt, wird
-  es im Elevation-Block angezeigt; darüber liegt der Gerätename als weiße, schwarz
-  konturierte Schrift (kein dunkler Balken). Auf der Rear-Seite zeigt ein **volltiefes**
-  Gerät nur sein eigenes Rear-Bild (oder gar keins); ein **nicht volltiefes** Gerät ohne
-  eigenes Rear-Bild (z.B. eine Steckdosenleiste) zeigt dort stattdessen sein Front-Bild.
-  Ein Dropdown über der Elevation schaltet zwischen „Images and labels", „Images only"
-  und „Labels only" um — genau wie bei echten Racks in NetBox, inklusive Merken der
-  Wahl im Browser.
-* **Teilbreiten** (1/1, 1/2, 1/3, 1/4 plus horizontale Slot-Position), passend zum
-  Teilbreiten-Feature von `netbox_utilities`.
-* **Mandant und Mandantengruppe** an Konzept und an jedem geplanten Gerät.
-* **Platzhalter ohne Gerätetyp** – reservierter Bauraum, nur mit Höhenangabe.
-* **Klick auf eine leere HE** öffnet direkt „Add planned device", vorausgefüllt mit
-  Position und Seite — genau wie bei einer echten Rack-Elevation. Den separaten
-  „Add planned device"-Knopf gibt es dafür nicht mehr.
-* **Verkabelung von Konzept-Geräten, 1:1 wie bei echten Geräten** – auf der
-  Geräte-Detailseite gibt es dieselben Tabs wie bei einem echten `dcim.Device`:
-  Interfaces, Front Ports, Rear Ports, Console Ports, Console Server Ports, Power
-  Ports, Power Outlets (gleiche Namen, gleiche Reihenfolge, Tab nur sichtbar wenn
-  belegt). „Sync components" übernimmt sie 1:1 aus den Component-Templates des
-  Gerätetyps, inkl. Front-↔Rear-Zuordnung von Patchpanels. Über „Connect" an jeder
-  unverkabelten Komponente wird sie mit einem Concept Cable verbunden. Ein „Add
-  Components"-Dropdown (genau wie am echten Gerät) legt neue Komponenten pro Typ an —
-  nötig für Platzhalter ohne Gerätetyp, die nichts zum Syncen haben.
-* **Export** – Button **„Export"** über der Elevation: Front bzw. Rear jeweils als
-  eigenständige **SVG**-Datei, als **PNG** (einzeln oder beide Seiten zusammen), sowie
-  das ganze Konzept als **Draw.io**-Diagramm (`.drawio`, per Datei > Öffnen oder Extras
-  > Diagramm bearbeiten in diagrams.net einlesbar). PNG wird direkt im Browser auf ein
-  `<canvas>` gezeichnet (derselbe Ansatz wie bei netbox-topology-views) statt ein SVG zu
-  rastern — Gerätetyp-Bilder werden dafür einzeln per `fetch()` als Blob geladen; scheitert
-  eines davon (z.B. Netzwerkfehler), fehlt nur dieses eine Bild im Export, der Rest bleibt
-  unversehrt. Für PNG ist keine zusätzliche Bildbibliothek auf dem Server nötig.
-* Vollständige REST-API, Filter, CSV-Import/-Export, Bulk-Edit, Changelog, Journal,
-  Tags, Custom Fields und globale Suche — wie bei jedem Core-Objekt.
+* **Drag-and-drop elevation:** move devices with the mouse, including between the front and
+  rear views. Every move is validated on the server; an invalid move is rejected and changes
+  nothing.
+* **Device images and labels:** the elevation shows the device type's front and rear images
+  with the device name on top. In the rear view, a full-depth device only shows its own rear
+  image; a shallower device without one (such as a PDU) shows its front image. As with real
+  racks, you can switch between images and labels, images only, and labels only. Your browser
+  remembers the choice.
+* **Partial widths:** 1/1, 1/2, 1/3 and 1/4 with a horizontal slot position, matching the
+  partial-width feature of `netbox_utilities`.
+* **Tenant and tenant group** on concepts, and a tenant on each planned device.
+* **Placeholders without a device type:** reserve space by specifying only a height.
+* **Click an empty rack unit** to add a planned device with position and face filled in.
+* **Cabling between planned devices:** see [Cabling](#cabling).
+* **Export:** front and rear as SVG or PNG (PNG also with both sides in one image), or the
+  whole concept as a draw.io diagram. PNGs are drawn in the browser, so the server needs no
+  image library.
+* REST API, filters, CSV import/export, bulk editing, changelog, journal, tags, custom fields
+  and global search, as for core NetBox objects.
 
-## Verkabelung
+## Cabling
 
-Konzept-Geräte lassen sich verkabeln, aber **nicht** über NetBox' echtes `dcim.Cable` —
-das kann nur echte `dcim`-Komponenten verbinden. Stattdessen bringt das Plugin ein
-eigenes, schlankes Modellpaar mit:
+NetBox's own `dcim.Cable` can only connect real components, so the plugin has its own models:
 
-* **ConceptComponent** — ein Interface, Front-/Rear-Port, Power-Port/-Outlet oder
-  Console-Port an einem geplanten Gerät. Über **„Sync components"** auf der
-  Geräte-Seite werden sie 1:1 aus den Component-Templates des Gerätetyps erzeugt
-  (Name, Label, Typ, Positionen) — wiederholbar, ohne Duplikate oder Datenverlust an
-  bereits verkabelten Komponenten. Ein Gerät ohne Gerätetyp (Platzhalter) hat keine
-  Templates zum Syncen; seine Komponenten legt man über **„Add component"** von Hand an.
-* **ConceptCable** — verbindet zwei `ConceptComponent`s. Beide Enden müssen zu Geräten
-  im selben Rack-Konzept gehören; eine Komponente kann nur in einem Kabel gleichzeitig
-  stecken. Erreichbar über **„Connect"** an jeder unverkabelten Komponente.
+* **ConceptComponent:** an interface, front/rear port, power port/outlet or console
+  (server) port on a planned device. Planned devices have the same component tabs as real
+  ones.
+* **ConceptCable:** connects two components. Both must belong to devices in the same concept,
+  and each component can only have one cable. Use **Connect** on any free component.
 
-**Patchpanels funktionieren genauso wie bei echten Geräten**, weil das Plugin exakt
-dieselbe Front-↔Rear-Zuordnung ausliest, die NetBox selbst am Gerätetyp pflegt (über
-`PortTemplateMapping`, dieselbe Tabelle, die auch echte `FrontPort`/`RearPort`-Objekte
-verknüpft). Das hängt also nicht an der Rollenbezeichnung „Patchpanel", sondern schlicht
-daran, ob der Gerätetyp Front-/Rear-Ports mit Zuordnung definiert — Kabel an der
-Vorderseite eines synchronisierten Patchpanel-Gerätetyps zeigen auf der Detailseite der
-Komponente sofort den passenden Rear-Port samt Position an.
+**Sync components** on a planned device creates the components defined by its device type,
+including the front/rear port mapping of patch panels. You can run it again at any time:
+existing components and their cables are kept. Placeholders without a device type have
+nothing to sync; add their components by hand.
 
-**Beim Kopieren eines echten Racks in ein Konzept** (und beim Zusammenführen zweier
-echter Racks, siehe unten) werden die Komponenten aller übernommenen Geräte automatisch
-synchronisiert, und jedes echte Kabel, dessen **beide** Enden innerhalb der kopierten
-Rack(s) liegen, wird als `ConceptCable` nachgebaut — Status, Typ, Farbe und Label
-inklusive. Kabel, die den Rack verlassen (zum Beispiel zum Uplink-Switch in einem
-anderen Rack), lassen sich naturgemäß nicht übernehmen, weil das Gegenstück nicht Teil
-des Konzepts ist; ebenso ausgelassen werden Mehrfach-Trunk-Kabel (z.B. MPO), da
-`ConceptCable` nur Punkt-zu-Punkt-Verbindungen kennt. Beides wird nach dem Kopieren als
-Warnung mit Anzahl gemeldet. Das Nachbilden der Verkabelung gilt nur für den Import
-**echter** Racks — beim Klonen oder Zusammenführen von Konzepten (die ja schon eigene
-Kabel haben können) bleibt die Verkabelung unverändert, wie bisher.
+### Copying cables from real racks
 
-## Zusammenspiel mit den anderen Plugins
+Copying a real rack, or merging two real racks, into a concept also copies the ports of the
+real devices and the cables between them, including status, type, color and label.
 
-**netbox-reorder-rack (rackorder)** arbeitet auf `dcim.Device`-Querysets. Ein Konzept hat
-per Definition keine, also bringt dieses Plugin eine eigene Drag-&-Drop-Elevation mit
-(`static/netbox_rack_concept/elevation.js`). Sobald ein Konzept ausgerollt ist, ist das
-Ergebnis ein ganz normales Rack — ab da greift reorder-rack wie gewohnt.
+These cables are not copied; the number skipped is shown as a warning:
 
-> Hinweis zur Version: `netbox-reorder-rack` **v1.1.5 setzt NetBox 4.7 voraus**. Für
-> NetBox 4.6.8 die letzte 4.6-taugliche Version pinnen (`netbox-reorder-rack<1.1.5`).
+* Cables to anything outside the concept, such as an uplink switch in another rack. This
+  includes devices without a rack position, such as vertically mounted 0U PDUs, because they
+  are not copied themselves.
+* Cables with more than one termination per side, such as MPO trunks.
 
-**netbox_utilities** liefert die Teilbreiten für echte Geräte. Beim Ausrollen schreibt
-dieses Plugin die Werte `width_fraction` und `horizontal_position` dorthin zurück; beim
-Kopieren eines echten Racks liest es sie von dort. Da die Feldnamen von `netbox_utilities`
-nicht öffentlich dokumentiert sind, stehen sie in `PLUGINS_CONFIG` (siehe unten) und
-lassen sich ohne Code-Änderung anpassen. Ist `netbox_utilities` nicht installiert oder
-passt das Mapping nicht, werden Teilbreiten schlicht nicht geschrieben — alles andere
-funktioniert weiter, und es landet eine Warnung im NetBox-Log.
+Cloning or merging **concepts** does not copy their cables. Use **Restore cabling** on the new
+concept to add the cables that exist between the real devices; cables that were only planned
+have to be added by hand.
+
+### Restoring the cabling of existing concepts
+
+Before version 0.2.5, copying a rack could lose cables or attach them to the wrong port. To
+fix an existing concept, open it and click **Restore cabling**. This:
+
+* adds missing ports and cables as they currently exist on the real devices the concept was
+  copied from,
+* moves cables that an earlier version attached to the wrong port of the same name, and
+* leaves all other planned cables unchanged.
+
+Copied cables that you have since deleted from the concept are created again if both of their
+ports are free. Concept devices that are not linked to a real device are ignored.
+
+## Working with other plugins
+
+**netbox-reorder-rack** works on real devices, which a concept doesn't have, so this plugin
+brings its own drag-and-drop elevation. Once deployed, a concept is an ordinary rack and
+netbox-reorder-rack works as usual.
+
+> `netbox-reorder-rack` **v1.1.5 requires NetBox 4.7**. On NetBox 4.6, pin an earlier version
+> (`netbox-reorder-rack<1.1.5`).
+
+**netbox_utilities** provides partial widths for real devices. This plugin reads them when
+copying a rack and writes them when deploying a concept. The field names of `netbox_utilities`
+are not publicly documented, so they can be changed in `PLUGINS_CONFIG` (see
+[Configuration](#configuration)). If `netbox_utilities` is missing or the mapping doesn't
+match, partial widths are not written and a warning is logged; everything else still works.
 
 ## Installation
 
-### Per pip direkt aus Git
+### From Git
 
 ```bash
 source /opt/netbox/venv/bin/activate
 pip install git+https://git.mrblake.cc/MrBlake/NetBox-Concept.git
 ```
 
-Für eine bestimmte Version oder einen Branch/Commit `@<ref>` anhängen, z.B.:
+Append `@<ref>` to install a specific version, branch or commit:
 
 ```bash
 pip install git+https://git.mrblake.cc/MrBlake/NetBox-Concept.git@v0.1.0
 ```
 
-Damit die Installation auch nach einem `upgrade.sh`/`python3 -m pip install -r
-requirements.txt`-Lauf erhalten bleibt, den Eintrag zusätzlich in
-`/opt/netbox/local_requirements.txt` aufnehmen:
+To keep the plugin installed when `upgrade.sh` runs, also add it to
+`/opt/netbox/local_requirements.txt`:
 
 ```
 git+https://git.mrblake.cc/MrBlake/NetBox-Concept.git
 ```
 
-### Aus lokalem Checkout
+### From a local checkout
 
 ```bash
 source /opt/netbox/venv/bin/activate
-pip install /pfad/zu/netbox-rack-concept
+pip install /path/to/netbox-rack-concept
 ```
 
-### Aktivieren
+### Enabling the plugin
 
 In `configuration.py`:
 
 ```python
 PLUGINS = [
     'netbox_rack_concept',
-    # optional, in beliebiger Reihenfolge:
+    # optional, in any order:
     'netbox_utilities',
     'netbox_reorder_rack',
 ]
 ```
 
-Dann:
+Then run:
 
 ```bash
 cd /opt/netbox/netbox
@@ -166,7 +152,7 @@ python manage.py collectstatic --no-input
 sudo systemctl restart netbox netbox-rq
 ```
 
-## Update
+## Updating
 
 ```bash
 source /opt/netbox/venv/bin/activate
@@ -177,37 +163,34 @@ python manage.py collectstatic --no-input
 sudo systemctl restart netbox netbox-rq
 ```
 
-`--force-reinstall --no-deps` ist nötig, weil pip bei einer git-URL ohne Versionsänderung
-sonst annimmt, es sei nichts Neues zu holen. Wer stattdessen mit `local_requirements.txt`
-und `upgrade.sh` arbeitet, bekommt Updates darüber automatisch mit, sobald sich der
-referenzierte Branch/Tag ändert.
+`--force-reinstall --no-deps` is needed because pip otherwise assumes that a Git URL with an
+unchanged version has nothing new to install. If you use `local_requirements.txt` and
+`upgrade.sh`, updates are installed whenever the referenced branch or tag changes.
 
-> Sollte `migrate` die mitgelieferte Migration nicht anwenden können, weil sich in eurer
-> NetBox-Installation Basisfelder unterscheiden: `netbox_rack_concept/migrations/0001_initial.py`
-> löschen und `python manage.py makemigrations netbox_rack_concept` laufen lassen.
-> Die Migration ist von Hand geschrieben und gegen NetBox 4.6.8 erstellt, aber nicht in
-> eurer Umgebung getestet.
+> The migrations are written by hand. If `0001_initial.py` can't be applied on a new
+> installation because base fields differ in your NetBox, delete it and run
+> `python manage.py makemigrations netbox_rack_concept`.
 
-## Konfiguration
+## Configuration
 
-Alle Werte sind optional; gezeigt sind die Defaults.
+All settings are optional. The defaults are:
 
 ```python
 PLUGINS_CONFIG = {
     'netbox_rack_concept': {
-        # Vorbelegung beim Anlegen eines neuen Konzepts
+        # Defaults for new concepts
         'default_u_height': 42,
         'default_width': 19,
 
-        # "Copy to concept"-Button auf der Rack-Seite anzeigen
+        # Show the "Copy to concept" button on the rack page
         'enable_rack_tab': True,
 
-        # Status der Objekte, die beim Ausrollen entstehen
+        # Status of the objects created by a deployment
         'deployed_rack_status': 'planned',
         'deployed_device_status': 'planned',
 
-        # Anbindung an die Teilbreiten von netbox_utilities.
-        # 'model' leer lassen, wenn netbox_utilities die Felder direkt an dcim.Device hängt.
+        # Mapping to the partial widths of netbox_utilities.
+        # Leave 'model' empty if netbox_utilities adds the fields directly to dcim.Device.
         'partial_width': {
             'enabled': True,
             'model': 'netbox_utilities.RackDevicePosition',
@@ -219,24 +202,25 @@ PLUGINS_CONFIG = {
 }
 ```
 
-## REST-API
+## REST API
 
-Basis-Pfad: `/api/plugins/rack-concepts/`
+Base path: `/api/plugins/rack-concepts/`
 
-| Methode | Endpunkt | Zweck |
+| Method | Endpoint | Purpose |
 |---|---|---|
-| `GET/POST` | `concepts/` | Konzepte auflisten und anlegen |
-| `GET/PATCH/DELETE` | `concepts/{id}/` | Einzelnes Konzept |
-| `POST` | `concepts/copy-from-rack/` | Echtes Rack in ein Konzept kopieren (mit `override_width`/`override_u_height`/`override_starting_unit`) |
-| `POST` | `concepts/{id}/clone/` | Konzept duplizieren |
-| `POST` | `concepts/merge/` | Zwei Konzepte zu einem größeren stapeln (`concept_bottom`, `concept_top`) |
-| `POST` | `concepts/{id}/deploy/` | Konzept ausrollen (`dry_run` möglich) |
-| `GET` | `concepts/{id}/elevation/` | Berechnete Elevation als JSON |
-| `GET/POST` | `devices/` | Geplante Geräte |
-| `GET/POST` | `components/` | Komponenten der geplanten Geräte |
-| `GET/POST` | `cables/` | Concept Cables |
+| `GET/POST` | `concepts/` | List and create concepts |
+| `GET/PATCH/DELETE` | `concepts/{id}/` | A single concept |
+| `POST` | `concepts/copy-from-rack/` | Copy a real rack into a concept (optional: `override_width`, `override_u_height`, `override_starting_unit`) |
+| `POST` | `concepts/{id}/clone/` | Duplicate a concept |
+| `POST` | `concepts/{id}/restore-cabling/` | Add and correct cables based on the real devices; returns the number `copied`, `corrected` and `skipped` |
+| `POST` | `concepts/merge/` | Stack two concepts into a larger one (`concept_bottom`, `concept_top`) |
+| `POST` | `concepts/{id}/deploy/` | Deploy a concept (supports `dry_run`) |
+| `GET` | `concepts/{id}/elevation/` | Calculated elevation as JSON |
+| `GET/POST` | `devices/` | Planned devices |
+| `GET/POST` | `components/` | Components of planned devices |
+| `GET/POST` | `cables/` | Concept cables |
 
-Beispiel — zehn Racks aus einem Konzept, erst als Trockenlauf:
+Example: ten racks from one concept, as a dry run first:
 
 ```bash
 curl -s -X POST https://netbox.example/api/plugins/rack-concepts/concepts/3/deploy/ \
@@ -254,7 +238,7 @@ curl -s -X POST https://netbox.example/api/plugins/rack-concepts/concepts/3/depl
       }'
 ```
 
-Antwort:
+Response:
 
 ```json
 {
@@ -262,33 +246,34 @@ Antwort:
   "racks": ["DC1-R01", "…", "DC1-R10"],
   "devices_per_rack": 7,
   "total_devices": 70,
-  "warnings": ["Blindplatte 3 has no role. NetBox requires one, so it will not be created."]
+  "warnings": ["Blank panel 3 has no role. NetBox requires one, so it will not be created."]
 }
 ```
 
-`dry_run` auf `false` setzen, um es tatsächlich anzulegen. Das Ausrollen läuft in **einer**
-Transaktion: schlägt ein Rack oder ein Gerät fehl, wird gar nichts angelegt.
+Set `dry_run` to `false` to create the objects. A deployment runs in **one** transaction: if
+any rack or device fails, nothing is created.
 
-## Was beim Ausrollen nicht mitkommt
+## What is not deployed
 
-Ein Konzept beschreibt Bauraum, keine Betriebsdaten. Bewusst **nicht** erzeugt werden:
-Kabel, Interfaces jenseits der Device-Type-Templates, IP-Adressen, Seriennummern-Zwang,
-Asset-Tags. Geplante Geräte ohne Rolle, ohne Gerätetyp oder ohne Position werden
-übersprungen — welche das sind, zeigt die Bestätigungsseite vor dem Ausrollen an.
+A concept describes rack space, not operational data. Deploying it does **not** create cables,
+interfaces beyond the device type's templates, IP addresses or asset tags. Planned devices
+without a role, device type or position are skipped; the confirmation page lists them before
+you deploy.
 
-## Sprache
+## Languages
 
-Das Plugin ist auf Englisch (Quelltext) und Deutsch übersetzt. Beide Sprachen sind in
-NetBox bereits als Auswahl hinterlegt; die Anzeigesprache stellt man wie gewohnt über
-das Benutzerprofil (Preferences → Language) um — keine zusätzliche Konfiguration nötig.
-Die Übersetzung liegt unter `netbox_rack_concept/locale/de/LC_MESSAGES/`.
+The plugin is available in English and German and follows the language set in the NetBox user
+preferences. The translation is in `netbox_rack_concept/locale/de/LC_MESSAGES/`.
 
-## Berechtigungen
+## Permissions
 
-Es gelten die normalen NetBox-Objektberechtigungen:
-`netbox_rack_concept.view_rackconcept`, `add_`, `change_`, `delete_` — analog für
-`conceptdevice`. Für das Ausrollen wird zusätzlich `dcim.add_rack` geprüft.
+The usual NetBox object permissions apply: `view`, `add`, `change` and `delete` for
+`rackconcept`, `conceptdevice`, `conceptcomponent` and `conceptcable`. In addition:
 
-## Lizenz
+* Deploying a concept requires `dcim.add_rack`.
+* **Restore cabling** requires `add_conceptcomponent`, `add_conceptcable` and
+  `change_conceptcable`. The REST API endpoint also requires `add_rackconcept`.
+
+## License
 
 MIT
