@@ -926,3 +926,55 @@ msgstr[1] "Pro Rack werden {{ counter }} geplante Geräte angelegt."
 
 msgid "Drag to move or flip sides"
 msgstr "Ziehen zum Verschieben/Wechseln"
+
+msgid "Restore cabling for %(concept)s"
+msgstr "Verkabelung für %(concept)s wiederherstellen"
+
+msgid "Restore cabling from real devices"
+msgstr "Verkabelung von echten Geräten wiederherstellen"
+
+msgid ""
+"Adds missing ports and cables as they currently exist on the real devices "
+"this concept was copied from."
+msgstr ""
+"Ergänzt fehlende Ports und Kabel nach dem aktuellen Stand der echten Geräte,"
+" aus denen dieses Konzept kopiert wurde."
+
+msgid ""
+"Cables that an earlier version attached to the wrong port of the same name "
+"are corrected. Other planned cables are left as they are."
+msgstr ""
+"Kabel, die eine frühere Version an einen gleichnamigen falschen Port gehängt"
+" hat, werden korrigiert. Andere geplante Kabel bleiben unverändert."
+
+msgid ""
+"Copied cables you have since deleted from the concept are created again if "
+"both of their ports are free."
+msgstr ""
+"Übernommene Kabel, die seither aus dem Konzept gelöscht wurden, werden "
+"wieder angelegt, sofern beide Ports frei sind."
+
+msgid "Devices copied from real devices: %(number)s"
+msgstr "Von echten Geräten kopierte Geräte: %(number)s"
+
+msgid "Restore cabling"
+msgstr "Verkabelung wiederherstellen"
+
+msgid "You do not have permission to change the cabling of concepts."
+msgstr ""
+"Sie haben keine Berechtigung, die Verkabelung von Konzepten zu ändern."
+
+msgid "Corrected %(count)s cable(s)."
+msgstr "%(count)s Kabel korrigiert."
+
+msgid "No cables had to be added or corrected."
+msgstr "Es mussten keine Kabel ergänzt oder korrigiert werden."
+
+msgid ""
+"%(count)s cable(s) could not be copied because they reach outside the "
+"concept, use more than one termination per side, or their port is already "
+"connected differently."
+msgstr ""
+"%(count)s Kabel konnten nicht übernommen werden, weil sie aus dem Konzept "
+"herausführen, mehr als einen Anschluss pro Seite haben oder ihr Port bereits"
+" anders verbunden ist."

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.7
+
+- Fix: cables were lost, or attached to the wrong port, when copying real racks into a
+  concept. Concept components had to be unique by name across all types, so a patch
+  panel with front port "1" and rear port "1" never got its rear port. They are now
+  unique per type, as in NetBox itself (**requires `manage.py migrate`**).
+- Fix: copied devices now get the ports of the real device instead of those of its
+  device type, so cables on renamed ports, stack members, modules and manually added
+  ports are copied too.
+- Add "Restore cabling" on the concept page (and `concepts/{id}/restore-cabling/` in the
+  REST API) to add missing cables to, and correct misplaced ones in, existing concepts.
+
 ## 0.2.6
 
 - Fixed the partial-width integration with `netbox_utilities`. The default mapping pointed to a

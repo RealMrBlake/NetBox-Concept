@@ -209,7 +209,15 @@ components of all copied devices are synced automatically, and every real cable
 whose **both** ends lie within the copied rack(s) is recreated as a
 `ConceptCable` — including status, type, colour and label. Cables leaving the
 rack and multi-trunk cables (e.g. MPO) cannot be taken over and are reported as
-warnings with a count. Cloning or merging concepts leaves cabling unchanged.
+warnings with a count. Cloning or merging **concepts** does not copy their cables.
+
+**Restoring the cabling of existing concepts:** before version 0.2.7, copying a rack
+could lose cables or attach them to the wrong port. To fix an existing concept, open
+it and click **Restore cabling**. This adds missing ports and cables as they currently
+exist on the real devices the concept was copied from, and moves cables that were
+attached to the wrong port of the same name. Other planned cables stay unchanged.
+Copied cables you have since deleted are created again if both of their ports are free.
+It also works on cloned and merged concepts, but can't recover cables that were only planned.
 
 ### Interaction with other plugins
 
@@ -243,6 +251,7 @@ Base path: `/api/plugins/rack-concepts/`
 | `GET/PATCH/DELETE` | `concepts/{id}/` | Single concept |
 | `POST` | `concepts/copy-from-rack/` | Copy a real rack into a concept (with `override_width`/`override_u_height`/`override_starting_unit`) |
 | `POST` | `concepts/{id}/clone/` | Duplicate a concept |
+| `POST` | `concepts/{id}/restore-cabling/` | Add and correct cables based on the real devices |
 | `POST` | `concepts/merge/` | Stack two concepts into a larger one (`concept_bottom`, `concept_top`) |
 | `POST` | `concepts/{id}/deploy/` | Deploy a concept (`dry_run` supported) |
 | `GET` | `concepts/{id}/elevation/` | Computed elevation as JSON |
@@ -288,6 +297,8 @@ Set `dry_run` to `false` to actually create the objects. Deployment runs in
 Standard NetBox object permissions apply:
 `netbox_rack_concept.view_rackconcept`, `add_`, `change_`, `delete_` — and
 analogously for `conceptdevice`. Deployment additionally checks `dcim.add_rack`.
+**Restore cabling** requires `add_conceptcomponent`, `add_conceptcable` and
+`change_conceptcable`; its REST endpoint also requires `add_rackconcept`.
 
 ### Language
 
