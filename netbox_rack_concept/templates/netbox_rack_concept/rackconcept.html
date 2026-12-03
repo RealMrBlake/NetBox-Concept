@@ -19,6 +19,11 @@
       <i class="mdi mdi-call-merge"></i> {% trans "Merge with another" %}
     </a>
   {% endif %}
+  {% if perms.netbox_rack_concept.add_conceptcomponent and perms.netbox_rack_concept.add_conceptcable and perms.netbox_rack_concept.change_conceptcable %}
+    <a href="{% url 'plugins:netbox_rack_concept:rackconcept_restore_cabling' pk=object.pk %}" class="btn btn-outline-secondary">
+      <i class="mdi mdi-ethernet-cable"></i> {% trans "Restore cabling" %}
+    </a>
+  {% endif %}
   {% if perms.dcim.add_rack %}
     <a href="{% url 'plugins:netbox_rack_concept:rackconcept_deploy' pk=object.pk %}" class="btn btn-primary">
       <i class="mdi mdi-rocket-launch-outline"></i> {% trans "Deploy to NetBox" %}

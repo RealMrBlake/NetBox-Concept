@@ -661,6 +661,45 @@ class RackConceptCloneView(ObjectPermissionRequiredMixin, View):
         })
 
 
+@register_model_view(RackConcept, 'restore_cabling', path='restore-cabling')
+class RackConceptRestoreCablingView(ObjectPermissionRequiredMixin, View):
+    """Add or correct an existing concept's cables based on the real devices it was copied from."""
+    queryset = RackConcept.objects.all()
+
+    def get_required_permission(self):
+        # Restricts this view's queryset, so it has to be a concept permission. The
+        # permissions to write components and cables are checked separately below.
+        return 'netbox_rack_concept.view_rackconcept'
+
+    def get(self, request, pk):
+        concept = get_object_or_404(self.queryset.restrict(request.user, 'view'), pk=pk)
+        return render(request, 'netbox_rack_concept/concept_restore_cabling.html', {
+            'object': concept,
+            'source_device_count': concept.devices.filter(source_device__isnull=False).count(),
+            'return_url': concept.get_absolute_url(),
+        })
+
+    def post(self, request, pk):
+        concept = get_object_or_404(self.queryset.restrict(request.user, 'view'), pk=pk)
+
+        if not request.user.has_perms(components.RESTORE_PERMISSIONS):
+            return HttpResponseForbidden(_('You do not have permission to change the cabling of concepts.'))
+
+        summary = components.restore_cabling(concept)
+        if summary['copied']:
+            messages.success(request, _('Copied %(count)s cable(s).') % {'count': summary['copied']})
+        if summary['corrected']:
+            messages.success(request, _('Corrected %(count)s cable(s).') % {'count': summary['corrected']})
+        if not (summary['copied'] or summary['corrected']):
+            messages.info(request, _('No cables had to be added or corrected.'))
+        if summary['skipped']:
+            messages.warning(request, _(
+                '%(count)s cable(s) could not be copied because they reach outside the concept, use more than one '
+                'termination per side, or their port is already connected differently.'
+            ) % {'count': summary['skipped']})
+        return redirect(concept.get_absolute_url())
+
+
 @register_model_view(RackConcept, 'deploy')
 class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
     """Materialise a concept as one or more real racks."""

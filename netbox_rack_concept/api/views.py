@@ -3,12 +3,13 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from dcim.models import Rack
 from netbox.api.viewsets import NetBoxModelViewSet
 
-from .. import filtersets
+from .. import components, filtersets
 from .. import deploy as deploy_utils
 from ..elevation import get_elevations
 from ..models import ConceptCable, ConceptComponent, ConceptDevice, RackConcept
@@ -87,6 +88,14 @@ class RackConceptViewSet(NetBoxModelViewSet):
             RackConceptSerializer(new_concept, context={'request': request}).data,
             status=status.HTTP_201_CREATED
         )
+
+    @action(detail=True, methods=['post'], url_path='restore-cabling')
+    def restore_cabling(self, request, pk=None):
+        """Add or correct this concept's cables based on the real devices it was copied from."""
+        concept = self.get_object()
+        if not request.user.has_perms(components.RESTORE_PERMISSIONS):
+            raise PermissionDenied()
+        return Response(components.restore_cabling(concept))
 
     @action(detail=False, methods=['post'])
     def merge(self, request):

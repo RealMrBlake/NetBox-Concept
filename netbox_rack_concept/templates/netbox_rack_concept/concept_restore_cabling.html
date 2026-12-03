@@ -1,0 +1,27 @@
+{% extends 'base/layout.html' %}
+{% load i18n %}
+
+{% block title %}{% blocktrans with concept=object %}Restore cabling for {{ concept }}{% endblocktrans %}{% endblock %}
+
+{% block content %}
+<form action="" method="post">
+  {% csrf_token %}
+  <div class="row">
+    <div class="col col-md-8 offset-md-2">
+      <div class="card">
+        <h2 class="card-header">{% trans "Restore cabling from real devices" %}</h2>
+        <div class="card-body">
+          <p>{% trans "Adds missing ports and cables as they currently exist on the real devices this concept was copied from." %}</p>
+          <p>{% trans "Cables that an earlier version attached to the wrong port of the same name are corrected. Other planned cables are left as they are." %}</p>
+          <p class="text-muted">{% trans "Copied cables you have since deleted from the concept are created again if both of their ports are free." %}</p>
+          <p>{% blocktrans with number=source_device_count %}Devices copied from real devices: {{ number }}{% endblocktrans %}</p>
+        </div>
+        <div class="card-footer text-end">
+          <a href="{{ return_url }}" class="btn btn-outline-danger">{% trans "Cancel" %}</a>
+          <button type="submit" class="btn btn-primary"{% if not source_device_count %} disabled{% endif %}>{% trans "Restore cabling" %}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

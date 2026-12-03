@@ -517,7 +517,10 @@ class ConceptComponent(NetBoxModel):
     class Meta:
         ordering = ('device', 'component_type', 'name')
         constraints = (
-            models.UniqueConstraint(fields=('device', 'name'), name='nbrc_component_unique_device_name'),
+            # Per type, like dcim: a patch panel's front port "1" and rear port "1" coexist.
+            models.UniqueConstraint(
+                fields=('device', 'component_type', 'name'), name='nbrc_component_unique_device_type_name'
+            ),
         )
         verbose_name = _('concept component')
         verbose_name_plural = _('concept components')
