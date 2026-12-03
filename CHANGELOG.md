@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.8
+
+- The component tabs of planned devices (interfaces, front/rear ports, ...) now look and work
+  like those of real devices: same icons, row colors and cable buttons, including connecting by
+  port type, marking cables as planned or installed, and tracing through patch panels.
+- Components are sorted naturally (1, 2, 10 instead of 1, 10, 2). Requires `manage.py migrate`.
+
 ## 0.2.7
 
 - Fix: cables were lost, or attached to the wrong port, when copying real racks into a

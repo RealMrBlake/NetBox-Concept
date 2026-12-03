@@ -24,6 +24,7 @@ from .choices import ConceptComponentTypeChoices
 from .drawio import build_drawio
 from .elevation import get_elevations
 from .models import ConceptCable, ConceptComponent, ConceptDevice, RackConcept
+from .paths import ConceptPaths
 
 __all__ = (
     'ConceptCableView',
@@ -283,7 +284,7 @@ class ConceptDeviceComponentsView(generic.ObjectChildrenView):
     """
     queryset = ConceptDevice.objects.all()
     child_model = ConceptComponent
-    table = tables.ConceptComponentTable
+    table = tables.ConceptDeviceEndpointTable
     filterset = filtersets.ConceptComponentFilterSet
     filterset_form = forms.ConceptComponentFilterForm
     template_name = 'netbox_rack_concept/conceptdevice_components.html'
@@ -292,15 +293,12 @@ class ConceptDeviceComponentsView(generic.ObjectChildrenView):
     def get_children(self, request, parent):
         return ConceptComponent.objects.restrict(request.user, 'view').filter(
             device=parent, component_type=self.component_type
-        )
+        ).select_related('device')
 
     def get_table(self, data, request, bulk_actions=True):
-        # device/concept/component_type are all implied by "which tab this is" - showing
-        # them again on every row would just be noise.
-        table = self.table(data, exclude=('device', 'concept', 'component_type'))
-        if 'pk' in table.base_columns and bulk_actions:
-            table.columns.show('pk')
-        table.configure(request)
+        table = super().get_table(data, request, bulk_actions)
+        concept_id = ConceptDevice.objects.values_list('concept_id', flat=True).get(pk=self.kwargs['pk'])
+        table.paths = ConceptPaths(concept_id)
         return table
 
     def get_extra_context(self, request, instance):
@@ -375,6 +373,7 @@ class ConceptDeviceInterfacesView(ConceptDeviceComponentsView):
 @register_model_view(ConceptDevice, 'frontports', path='front-ports')
 class ConceptDeviceFrontPortsView(ConceptDeviceComponentsView):
     component_type = ConceptComponentTypeChoices.TYPE_FRONT_PORT
+    table = tables.ConceptDevicePortTable
     tab = ViewTab(
         label=_('Front Ports'),
         badge=lambda obj: obj.components.filter(component_type=ConceptComponentTypeChoices.TYPE_FRONT_PORT).count(),
@@ -387,6 +386,7 @@ class ConceptDeviceFrontPortsView(ConceptDeviceComponentsView):
 @register_model_view(ConceptDevice, 'rearports', path='rear-ports')
 class ConceptDeviceRearPortsView(ConceptDeviceComponentsView):
     component_type = ConceptComponentTypeChoices.TYPE_REAR_PORT
+    table = tables.ConceptDevicePortTable
     tab = ViewTab(
         label=_('Rear Ports'),
         badge=lambda obj: obj.components.filter(component_type=ConceptComponentTypeChoices.TYPE_REAR_PORT).count(),
@@ -841,6 +841,20 @@ class ConceptComponentView(generic.ObjectView):
         return {
             'paired_components': instance.get_paired_components(),
             'cable': instance.cable,
+        }
+
+
+@register_model_view(ConceptComponent, 'trace')
+class ConceptComponentTraceView(generic.ObjectView):
+    """Follow a component's cable through any patch panels to the far end."""
+    queryset = ConceptComponent.objects.select_related('device')
+    template_name = 'netbox_rack_concept/conceptcomponent_trace.html'
+
+    def get_extra_context(self, request, instance):
+        segments, destination = ConceptPaths(instance.device.concept_id).trace(instance)
+        return {
+            'segments': segments,
+            'destination': destination,
         }
 
 

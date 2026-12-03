@@ -1,0 +1,41 @@
+{% load i18n %}
+{% if record.table_cable %}
+  <a href="{% url 'plugins:netbox_rack_concept:conceptcomponent_trace' pk=record.pk %}" class="btn btn-primary btn-sm" title="{% trans "Trace" %}"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>
+  {% if perms.netbox_rack_concept.change_conceptcable %}
+    {# NetBox's own JavaScript and CSS drive these two buttons. They must stay direct children of the table cell. #}
+    <button type="button" class="btn btn-warning btn-sm mark-planned" title="{% trans "Mark Planned" %}" data-url="{% url 'plugins-api:netbox_rack_concept-api:conceptcable-detail' pk=record.table_cable.pk %}">
+      <i class="mdi mdi-lan-disconnect" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-info btn-sm mark-installed" title="{% trans "Mark Installed" %}" data-url="{% url 'plugins-api:netbox_rack_concept-api:conceptcable-detail' pk=record.table_cable.pk %}">
+      <i class="mdi mdi-lan-connect" aria-hidden="true"></i>
+    </button>
+  {% endif %}
+  {% if perms.netbox_rack_concept.change_conceptcable or perms.netbox_rack_concept.delete_conceptcable %}
+    <span class="dropdown">
+      <button type="button" class="btn btn-warning btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="{% trans "Cable" %}">
+        <span class="mdi mdi-ethernet-cable" aria-hidden="true"></span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        {% if perms.netbox_rack_concept.change_conceptcable %}
+          <li><a class="dropdown-item" href="{% url 'plugins:netbox_rack_concept:conceptcable_edit' pk=record.table_cable.pk %}?return_url={{ request.path }}"><i class="mdi mdi-pencil-outline"></i> {% trans "Edit cable" %}</a></li>
+        {% endif %}
+        {% if perms.netbox_rack_concept.delete_conceptcable %}
+          <li><a class="dropdown-item" href="{% url 'plugins:netbox_rack_concept:conceptcable_delete' pk=record.table_cable.pk %}?return_url={{ request.path }}"><i class="mdi mdi-trash-can-outline"></i> {% trans "Delete cable" %}</a></li>
+        {% endif %}
+      </ul>
+    </span>
+  {% endif %}
+{% elif record.table_connect_types and perms.netbox_rack_concept.add_conceptcable %}
+  <a href="#" class="btn btn-outline-secondary btn-sm disabled"><i class="mdi mdi-transit-connection-variant" aria-hidden="true"></i></a>
+  <a href="#" class="btn btn-outline-secondary btn-sm disabled"><i class="mdi mdi-lan-connect" aria-hidden="true"></i></a>
+  <span class="dropdown">
+    <button type="button" class="btn btn-success btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="{% trans "Connect cable" %}">
+      <span class="mdi mdi-ethernet-cable" aria-hidden="true"></span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% for value, label in record.table_connect_types %}
+        <li><a class="dropdown-item" href="{% url 'plugins:netbox_rack_concept:conceptcable_add' %}?concept={{ record.device.concept_id }}&amp;termination_a_device={{ record.device_id }}&amp;termination_a={{ record.pk }}&amp;termination_b_type={{ value }}&amp;return_url={{ request.path }}">{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+  </span>
+{% endif %}

@@ -1,0 +1,38 @@
+{% extends 'generic/object.html' %}
+{% load i18n %}
+{% load helpers %}
+
+{% block content %}
+<div class="card">
+  <h2 class="card-header">{% trans "Cable Trace" %}</h2>
+  {% if segments %}
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>{% trans "From" %}</th>
+          <th>{% trans "Cable" %}</th>
+          <th>{% trans "To" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for near, cable, far in segments %}
+          <tr>
+            <td>{{ near.device|linkify }} <i class="mdi mdi-chevron-right" aria-hidden="true"></i> {{ near|linkify }}</td>
+            <td>{{ cable|linkify }} {% badge cable.get_status_display bg_color=cable.get_status_color %}</td>
+            <td>{{ far.device|linkify }} <i class="mdi mdi-chevron-right" aria-hidden="true"></i> {{ far|linkify }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="card-body">
+      {% if destination %}
+        <span class="text-success">{% trans "Trace Completed" %}</span>
+      {% else %}
+        <span class="text-muted">{% trans "Incomplete" %}</span>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="card-body text-muted">{% trans "Not connected." %}</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,14 @@
 {% extends 'generic/object_children.html' %}
 {% load i18n %}
 
+{% block table_controls %}
+  {% if component_type == 'interface' %}
+    {% include 'netbox_rack_concept/inc/interface_table_controls.html' with table_modal=table_config %}
+  {% else %}
+    {{ block.super }}
+  {% endif %}
+{% endblock table_controls %}
+
 {% block bulk_extra_controls %}
   {{ block.super }}
   {% if perms.netbox_rack_concept.add_conceptcomponent %}

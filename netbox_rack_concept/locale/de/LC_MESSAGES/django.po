@@ -978,3 +978,18 @@ msgstr ""
 "%(count)s Kabel konnten nicht übernommen werden, weil sie aus dem Konzept "
 "herausführen, mehr als einen Anschluss pro Seite haben oder ihr Port bereits"
 " anders verbunden ist."
+
+msgid "Delete cable"
+msgstr "Kabel löschen"
+
+msgid "Connect cable"
+msgstr "Kabel anschließen"
+
+msgid "Cable Trace"
+msgstr "Kabelverfolgung"
+
+msgid "From"
+msgstr "Von"
+
+msgid "To"
+msgstr "Nach"

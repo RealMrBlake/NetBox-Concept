@@ -711,17 +711,26 @@ class ConceptCableForm(NetBoxModelForm):
         label=_('Device B'),
         query_params={'concept_id': '$concept'}
     )
+    termination_b_type = forms.ChoiceField(
+        choices=(('', '---------'),) + tuple(ConceptComponentTypeChoices),
+        required=False,
+        label=_('Component type')
+    )
     termination_b = DynamicModelChoiceField(
         queryset=ConceptComponent.objects.all(),
         label=_('Component B'),
-        query_params={'device_id': '$termination_b_device', 'connected': 'false'}
+        query_params={
+            'device_id': '$termination_b_device',
+            'component_type': '$termination_b_type',
+            'connected': 'false',
+        }
     )
     comments = CommentField()
 
     fieldsets = (
         FieldSet('concept', name=_('Scope')),
         FieldSet('termination_a_device', 'termination_a', name=_('Side A')),
-        FieldSet('termination_b_device', 'termination_b', name=_('Side B')),
+        FieldSet('termination_b_device', 'termination_b_type', 'termination_b', name=_('Side B')),
         FieldSet('status', 'type', 'color', 'label', 'description', 'tags', name=_('Cable')),
     )
 
