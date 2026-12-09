@@ -586,10 +586,27 @@ class ConceptDeployForm(forms.Form):
         help_text=_('Unchecked, unnamed planned devices are created as unnamed devices')
     )
 
+    reuse_source_devices = forms.BooleanField(
+        required=False,
+        initial=True,
+        label=_('Reuse existing devices'),
+        help_text=_('Planned devices copied from real racks are moved into the first new rack and '
+                    'adapted, keeping their cables, instead of being created again')
+    )
+    create_cables = forms.BooleanField(
+        required=False,
+        initial=True,
+        label=_('Create cables'),
+        help_text=_('Create the planned cables as real cables')
+    )
+
     fieldsets = (
         FieldSet('name_pattern', 'count', 'start_index', name=_('Racks')),
         FieldSet('site', 'location', 'tenant', name=_('Placement')),
-        FieldSet('create_devices', 'device_name_pattern', 'skip_unnamed_devices', name=_('Devices')),
+        FieldSet(
+            'create_devices', 'reuse_source_devices', 'device_name_pattern', 'skip_unnamed_devices', 'create_cables',
+            name=_('Devices')
+        ),
     )
 
     def __init__(self, *args, concept=None, **kwargs):

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.9
+
+- Deploying a concept that was copied from real racks now reuses those devices: they are
+  moved into the first new rack and adapted instead of being created a second time
+  (option "Reuse existing devices", `reuse_source_devices` in the API).
+- Concept cables are now deployed as real cables (option "Create cables", `create_cables`).
+  Existing cables of reused devices are kept when they match the concept, and removed when
+  the concept cables those ports differently.
+- Deployment now also checks `dcim.add_device`, `dcim.change_device` and the cable permissions.
+- Fix: the German translation of the device count on the deploy page was never shown.
+
 ## 0.2.8
 
 - The component tabs of planned devices (interfaces, front/rear ports, ...) now look and work

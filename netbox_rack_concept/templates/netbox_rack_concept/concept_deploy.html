@@ -14,12 +14,19 @@
         <h2 class="card-header">{% blocktrans with name=object.name %}Deploy concept {{ name }}{% endblocktrans %}</h2>
         <div class="card-body">
           <p class="text-muted">
-            {% trans "This creates real racks and devices in NetBox. The concept itself is left untouched and stays reusable." %}
-            {% blocktrans count counter=deployable_count %}
+            {% trans "This creates real racks, devices and cables in NetBox. The concept itself is left untouched and stays reusable." %}
+            {% blocktrans trimmed count counter=deployable_count %}
               {{ counter }} planned device will be created per rack.
             {% plural %}
               {{ counter }} planned devices will be created per rack.
             {% endblocktrans %}
+            {% if reusable_count %}
+              {% blocktrans trimmed count counter=reusable_count %}
+                {{ counter }} of them was copied from an existing device. With "Reuse existing devices", that device is moved into the first rack and adapted instead of being created again; its cables are kept where the concept still has them.
+              {% plural %}
+                {{ counter }} of them were copied from existing devices. With "Reuse existing devices", those devices are moved into the first rack and adapted instead of being created again; their cables are kept where the concept still has them.
+              {% endblocktrans %}
+            {% endif %}
           </p>
           {% render_form form %}
         </div>

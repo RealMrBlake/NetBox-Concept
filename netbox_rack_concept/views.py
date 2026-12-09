@@ -718,6 +718,7 @@ class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
             'object': concept,
             'form': form,
             'deployable_count': len(deployable),
+            'reusable_count': deploy.count_reusable(deployable),
             'warnings': warnings,
             'return_url': concept.get_absolute_url(),
         }
@@ -735,8 +736,20 @@ class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
             return HttpResponseForbidden(_('You do not have permission to create racks.'))
 
         if form.is_valid():
+            missing = [
+                perm for perm in deploy.required_permissions(
+                    form.cleaned_data['create_devices'],
+                    form.cleaned_data['reuse_source_devices'],
+                    form.cleaned_data['create_cables'],
+                ) if not request.user.has_perm(perm)
+            ]
+            if missing:
+                return HttpResponseForbidden(
+                    _('You do not have permission to deploy this concept: %(perms)s') % {'perms': ', '.join(missing)}
+                )
+
             try:
-                racks, devices, warnings = deploy.deploy_concept(
+                racks, devices, reused, warnings, cables = deploy.deploy_concept(
                     concept=concept,
                     rack_names=form.cleaned_data['rack_names'],
                     site=form.cleaned_data['site'],
@@ -745,6 +758,8 @@ class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
                     create_devices=form.cleaned_data['create_devices'],
                     device_name_pattern=form.cleaned_data['device_name_pattern'],
                     skip_unnamed_devices=form.cleaned_data['skip_unnamed_devices'],
+                    reuse_source_devices=form.cleaned_data['reuse_source_devices'],
+                    create_cables=form.cleaned_data['create_cables'],
                     user=request.user,
                 )
             except ValidationError as exc:
@@ -754,8 +769,11 @@ class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
             else:
                 for warning in warnings:
                     messages.warning(request, warning)
-                messages.success(request, _('Created %(racks)s rack(s) and %(devices)s device(s).') % {
-                    'racks': len(racks), 'devices': len(devices)
+                messages.success(request, _(
+                    'Created %(racks)s rack(s) and %(devices)s device(s), moved %(reused)s existing device(s). '
+                    'Cables: %(created)s created, %(kept)s kept, %(removed)s removed.'
+                ) % {
+                    'racks': len(racks), 'devices': len(devices), 'reused': len(reused), **cables
                 })
                 if len(racks) == 1:
                     return redirect(racks[0].get_absolute_url())

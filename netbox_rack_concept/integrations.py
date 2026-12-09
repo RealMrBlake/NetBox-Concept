@@ -164,12 +164,13 @@ def stage_partial_width(device, concept_device):
     return True
 
 
-def apply_partial_width(device, concept_device):
+def apply_partial_width(device, concept_device, reset=False):
     """
     Persist the partial-width placement of a concept device onto the real device that
-    was created from it. Full-width devices need nothing written.
+    was created from it. Full-width devices need nothing written, unless `reset` is set
+    because an existing device may still carry an old partial placement.
     """
-    if concept_device.width_fraction == 1:
+    if concept_device.width_fraction == 1 and not reset:
         return False
     adapter = get_partial_width_adapter()
     if adapter is None:

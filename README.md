@@ -234,11 +234,29 @@ when copying a real rack it reads them. The field mapping is configurable in
 `netbox_utilities.RackDevicePosition` is migrated automatically. If `netbox_utilities` is not installed or the mapping does not
 match, partial widths are simply not written and a warning is logged.
 
+### Reusing existing devices and cables
+
+A concept built from real racks (**Copy to concept**, rack merge) remembers which
+real device every planned device came from. With **Reuse existing devices** (on by
+default), deploying moves those very devices into the first new rack and adapts
+them (name, role, platform, tenant, position, face, partial width), instead of
+creating duplicates. Their status, interfaces, IP addresses and other data stay as
+they are. If the device type was changed in the concept, a new device is created.
+When deploying several racks, only the first one takes over the existing devices.
+
+With **Create cables** (on by default), the concept's cables become real cables:
+
+- a real cable that matches a planned one is kept and updated (status, type, color, label);
+- a real cable that the concept routes differently, or that it removed between two
+  deployed devices, is deleted;
+- a real cable to a device outside the deployment, on a port the concept leaves
+  free, is kept and listed as a warning;
+- a planned cable whose port does not exist on the real device is skipped with a warning.
+
 ### What is not deployed
 
 A concept describes space, not operational data. Intentionally **not** created:
-cables, interfaces beyond the device type templates, IP addresses, serial
-numbers, asset tags. Planned devices without a role, device type or position are
+interfaces beyond the device type templates, IP addresses, asset tags. Planned devices without a role, device type or position are
 skipped — the confirmation page lists them before deployment.
 
 ### REST API
@@ -273,6 +291,8 @@ curl -s -X POST https://netbox.example/api/plugins/rack-concepts/concepts/3/depl
         "location": 12,
         "create_devices": true,
         "device_name_pattern": "{rack}-{name}",
+        "reuse_source_devices": true,
+        "create_cables": true,
         "dry_run": true
       }'
 ```
@@ -285,6 +305,7 @@ Response:
   "racks": ["DC1-R01", "…", "DC1-R10"],
   "devices_per_rack": 7,
   "total_devices": 70,
+  "reused_devices": 0,
   "warnings": ["Blanking panel 3 has no role. NetBox requires one, so it will not be created."]
 }
 ```
@@ -296,7 +317,9 @@ Set `dry_run` to `false` to actually create the objects. Deployment runs in
 
 Standard NetBox object permissions apply:
 `netbox_rack_concept.view_rackconcept`, `add_`, `change_`, `delete_` — and
-analogously for `conceptdevice`. Deployment additionally checks `dcim.add_rack`.
+analogously for `conceptdevice`. Deployment additionally checks `dcim.add_rack`,
+`dcim.add_device`, `dcim.change_device` (reusing devices) and
+`dcim.add_cable`/`change_cable`/`delete_cable` (creating cables).
 **Restore cabling** requires `add_conceptcomponent`, `add_conceptcable` and
 `change_conceptcable`; its REST endpoint also requires `add_rackconcept`.
 

@@ -8,15 +8,17 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from dcim.choices import DeviceFaceChoices, RackWidthChoices
-from dcim.models import Device, Rack
+from dcim.models import Cable, Device, Rack
 
 from . import components
 from .choices import ConceptDeviceStatusChoices, ConceptStatusChoices
 from .integrations import apply_partial_width, read_partial_width, stage_partial_width
-from .models import ConceptDeployment, ConceptDevice, RackConcept
+from .models import ConceptCable, ConceptDeployment, ConceptDevice, RackConcept
 
 __all__ = (
     'clone_concept',
+    'count_reusable',
+    'required_permissions',
     'copy_rack_to_concept',
     'deploy_concept',
     'merge_concepts',
@@ -365,7 +367,7 @@ def validate_deployment(concept, create_devices=True, skip_unnamed_devices=True)
     deployable = []
 
     if create_devices:
-        for device in concept.devices.select_related('device_type', 'role'):
+        for device in concept.devices.select_related('device_type', 'role', 'source_device'):
             if device.position is None:
                 warnings.append(_('%(device)s has no position and will not be created.') % {'device': device})
                 continue
@@ -393,21 +395,209 @@ def validate_deployment(concept, create_devices=True, skip_unnamed_devices=True)
     return deployable, warnings
 
 
+def required_permissions(create_devices=True, reuse_source_devices=True, create_cables=True):
+    """The dcim permissions a deployment with these options needs."""
+    perms = ['dcim.add_rack']
+    if create_devices:
+        perms.append('dcim.add_device')
+        if reuse_source_devices:
+            perms.append('dcim.change_device')
+        if create_cables:
+            perms += ['dcim.add_cable', 'dcim.change_cable', 'dcim.delete_cable']
+    return perms
+
+
+def count_reusable(planned):
+    """How many of the deployable devices would move an existing device instead of creating one."""
+    return len({d.source_device_id for d in planned if d.source_device_id and _can_reuse(d)})
+
+
+def _can_reuse(planned_device):
+    """A planned device can take over its source device only if both are the same model."""
+    source = planned_device.source_device
+    return source is not None and source.device_type_id == planned_device.device_type_id
+
+
+def _place_reused_device(planned_device, name, rack, site, location, tenant, concept):
+    """
+    Move the real device a planned device was copied from into `rack` and bring it in
+    line with the plan, instead of creating a duplicate. Its status, components and
+    cables stay as they are; cables are reconciled afterwards.
+    """
+    device = planned_device.source_device
+    device.name = name or device.name
+    device.role = planned_device.role
+    device.platform = planned_device.platform
+    device.site = site
+    device.location = location
+    device.rack = rack
+    device.position = planned_device.position
+    device.face = planned_device.face
+    device.tenant = planned_device.tenant or tenant or concept.tenant or device.tenant
+    device.serial = planned_device.serial or device.serial
+    device.description = planned_device.description or device.description
+    stage_partial_width(device, planned_device)
+    device.full_clean()
+    device.save()
+    apply_partial_width(device, planned_device, reset=True)
+    return device
+
+
+def _deploy_cables(concept, device_map, reused_devices):
+    """
+    Turn the concept's cables into real cables between the devices in `device_map`
+    ({concept device pk: real Device}). Real cables already on reused devices are taken
+    over when they match a planned cable, removed when the plan cables either of their
+    ports differently or drops a cable between two deployed devices, and kept (with a
+    warning) when they lead to a device outside the deployment on a port the plan
+    leaves free. Returns (summary, warnings).
+    """
+    summary = {'created': 0, 'kept': 0, 'removed': 0, 'skipped': 0}
+    warnings = []
+    if not device_map:
+        return summary, warnings
+
+    real_devices = list(device_map.values())
+    deployed_ids = {device.pk for device in real_devices}
+
+    def real_ports():
+        lookup = {}
+        for component_type, model in components.CABLED_MODELS:
+            for port in model.objects.filter(device__in=real_devices):
+                lookup[(port.device_id, component_type, port.name)] = port
+        return lookup
+
+    def key(port):
+        return type(port), port.pk
+
+    # Resolve every planned cable to the two real ports it connects.
+    lookup = real_ports()
+    planned = []
+    concept_cables = ConceptCable.objects.filter(termination_a__device__concept=concept).select_related(
+        'termination_a', 'termination_b'
+    )
+    for concept_cable in concept_cables:
+        ends = []
+        for end in (concept_cable.termination_a, concept_cable.termination_b):
+            device = device_map.get(end.device_id)
+            if device is None:
+                # The device itself was not deployed; already reported as such.
+                break
+            port = lookup.get((device.pk, end.component_type, end.name))
+            if port is None:
+                warnings.append(
+                    _('Cable %(cable)s not created: %(device)s has no port %(port)s.')
+                    % {'cable': concept_cable, 'device': device, 'port': end.name}
+                )
+                break
+            ends.append(port)
+        if len(ends) != 2:
+            summary['skipped'] += 1
+            continue
+        planned.append((concept_cable, ends[0], ends[1]))
+
+    planned_pairs = {frozenset((key(a), key(b))): concept_cable for concept_cable, a, b in planned}
+    planned_ports = {key(port) for __, a, b in planned for port in (a, b)}
+
+    # Reconcile the cables the reused devices brought with them.
+    satisfied = set()
+    cable_ids = set()
+    for __, model in components.CABLED_MODELS:
+        cable_ids.update(
+            model.objects.filter(device__in=reused_devices, cable__isnull=False).values_list('cable_id', flat=True)
+        )
+    for cable in Cable.objects.filter(pk__in=cable_ids).prefetch_related('terminations'):
+        terminations = [ct.termination for ct in cable.terminations.all()]
+        a_ends = [ct.termination for ct in cable.terminations.all() if ct.cable_end == 'A']
+        b_ends = [ct.termination for ct in cable.terminations.all() if ct.cable_end == 'B']
+        pair = frozenset((key(a_ends[0]), key(b_ends[0]))) if len(a_ends) == 1 and len(b_ends) == 1 else None
+
+        if pair in planned_pairs and pair not in satisfied:
+            concept_cable = planned_pairs[pair]
+            cable.status = concept_cable.status
+            cable.type = concept_cable.type
+            cable.color = concept_cable.color
+            cable.label = concept_cable.label or cable.label
+            cable.description = concept_cable.description or cable.description
+            cable.save()
+            satisfied.add(pair)
+            summary['kept'] += 1
+            continue
+
+        conflicts = any(key(t) in planned_ports for t in terminations)
+        internal = all(getattr(t, 'device_id', None) in deployed_ids for t in terminations)
+        if conflicts or internal:
+            cable.delete()
+            summary['removed'] += 1
+        else:
+            warnings.append(
+                _('Cable %(cable)s leads to a device outside the deployment and was kept.') % {'cable': cable}
+            )
+
+    # Create whatever is still missing, against fresh port objects.
+    lookup = {key(port): port for port in real_ports().values()}
+    for concept_cable, a, b in planned:
+        pair = frozenset((key(a), key(b)))
+        if pair in satisfied:
+            continue
+        cable = Cable(
+            a_terminations=[lookup[key(a)]],
+            b_terminations=[lookup[key(b)]],
+            status=concept_cable.status,
+            type=concept_cable.type,
+            color=concept_cable.color,
+            label=concept_cable.label,
+            description=concept_cable.description,
+            comments=concept_cable.comments,
+        )
+        try:
+            cable.full_clean()
+        except ValidationError as exc:
+            warnings.append(
+                _('Cable %(cable)s not created: %(error)s') % {'cable': concept_cable, 'error': '; '.join(exc.messages)}
+            )
+            summary['skipped'] += 1
+            continue
+        cable.save()
+        satisfied.add(pair)
+        summary['created'] += 1
+
+    return summary, warnings
+
+
 @transaction.atomic
 def deploy_concept(concept, rack_names, site, location=None, tenant=None, create_devices=True,
-                   device_name_pattern='', skip_unnamed_devices=True, user=None):
+                   device_name_pattern='', skip_unnamed_devices=True, user=None,
+                   reuse_source_devices=True, create_cables=True):
     """
     Materialise the blueprint as one real rack per name in `rack_names`.
-    Returns (racks, devices, warnings).
+
+    With reuse_source_devices, a planned device that was copied from a real device is
+    deployed by moving that very device into the first rack and adapting it, rather than
+    by creating a duplicate; its cables are taken over where the plan still wants them.
+    Later racks get new devices. With create_cables, the concept's cables become real
+    cables.
+
+    Returns (racks, created_devices, reused_devices, warnings, cable_summary).
     """
     config = _config()
     rack_status = config.get('deployed_rack_status', 'planned')
     device_status = config.get('deployed_device_status', 'planned')
 
     planned, warnings = validate_deployment(concept, create_devices, skip_unnamed_devices)
+    if reuse_source_devices:
+        for planned_device in planned:
+            if planned_device.source_device_id and not _can_reuse(planned_device):
+                warnings.append(
+                    _('%(device)s now has a different device type than %(source)s, so a new device is created.')
+                    % {'device': planned_device, 'source': planned_device.source_device}
+                )
 
     racks = []
     created_devices = []
+    reused_devices = []
+    used_sources = set()
+    cable_summary = {'created': 0, 'kept': 0, 'removed': 0, 'skipped': 0}
 
     for rack_name in rack_names:
         rack = Rack(
@@ -430,14 +620,33 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
         rack.save()
         racks.append(rack)
 
-        rack_device_count = 0
-        for planned_device in planned:
+        device_map = {}
+        reused_here = []
+
+        def name_for(planned_device):
             name = planned_device.name
             if name and device_name_pattern:
                 name = device_name_pattern.format(rack=rack_name, name=planned_device.name)
+            return name
 
+        # Existing devices first: each real device can only end up in one rack.
+        for planned_device in planned:
+            if not (reuse_source_devices and _can_reuse(planned_device)):
+                continue
+            if planned_device.source_device_id in used_sources:
+                continue
+            used_sources.add(planned_device.source_device_id)
+            device = _place_reused_device(
+                planned_device, name_for(planned_device), rack, site, location, tenant, concept
+            )
+            device_map[planned_device.pk] = device
+            reused_here.append(device)
+
+        for planned_device in planned:
+            if planned_device.pk in device_map:
+                continue
             device = Device(
-                name=name or None,
+                name=name_for(planned_device) or None,
                 device_type=planned_device.device_type,
                 role=planned_device.role,
                 platform=planned_device.platform,
@@ -455,15 +664,23 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
             device.full_clean()
             device.save()
             apply_partial_width(device, planned_device)
+            device_map[planned_device.pk] = device
             created_devices.append(device)
-            rack_device_count += 1
+
+        reused_devices.extend(reused_here)
+
+        if create_cables:
+            rack_cables, cable_warnings = _deploy_cables(concept, device_map, reused_here)
+            warnings.extend(cable_warnings)
+            for field, value in rack_cables.items():
+                cable_summary[field] += value
 
         ConceptDeployment.objects.create(
             concept=concept,
             rack=rack,
             rack_name=rack_name,
-            device_count=rack_device_count,
+            device_count=len(device_map),
             user=user if user and user.is_authenticated else None,
         )
 
-    return racks, created_devices, warnings
+    return racks, created_devices, reused_devices, warnings, cable_summary

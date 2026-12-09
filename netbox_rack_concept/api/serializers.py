@@ -170,6 +170,11 @@ class ConceptDeploySerializer(serializers.Serializer):
     create_devices = serializers.BooleanField(default=True)
     device_name_pattern = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     skip_unnamed_devices = serializers.BooleanField(default=True)
+    reuse_source_devices = serializers.BooleanField(
+        default=True,
+        help_text='Move the real devices the concept was copied from into the first rack instead of duplicating them'
+    )
+    create_cables = serializers.BooleanField(default=True, help_text='Create the planned cables as real cables')
     dry_run = serializers.BooleanField(
         default=False,
         help_text='Return the planned rack names and warnings without creating anything'

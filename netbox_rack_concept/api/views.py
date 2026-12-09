@@ -137,24 +137,31 @@ class RackConceptViewSet(NetBoxModelViewSet):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        if not request.user.has_perm('dcim.add_rack'):
-            return Response({'detail': 'Permission denied: dcim.add_rack'}, status=status.HTTP_403_FORBIDDEN)
+        missing = [
+            perm for perm in deploy_utils.required_permissions(
+                data['create_devices'], data['reuse_source_devices'], data['create_cables']
+            ) if not request.user.has_perm(perm)
+        ]
+        if missing:
+            return Response({'detail': f'Permission denied: {", ".join(missing)}'}, status=status.HTTP_403_FORBIDDEN)
 
         planned, warnings = deploy_utils.validate_deployment(
             concept, data['create_devices'], data['skip_unnamed_devices']
         )
 
         if data['dry_run']:
+            reusable = deploy_utils.count_reusable(planned) if data['reuse_source_devices'] else 0
             return Response({
                 'dry_run': True,
                 'racks': data['rack_names'],
                 'devices_per_rack': len(planned),
                 'total_devices': len(planned) * len(data['rack_names']),
+                'reused_devices': reusable,
                 'warnings': warnings,
             })
 
         try:
-            racks, devices, warnings = deploy_utils.deploy_concept(
+            racks, devices, reused, warnings, cables = deploy_utils.deploy_concept(
                 concept=concept,
                 rack_names=data['rack_names'],
                 site=data['site'],
@@ -163,6 +170,8 @@ class RackConceptViewSet(NetBoxModelViewSet):
                 create_devices=data['create_devices'],
                 device_name_pattern=data['device_name_pattern'],
                 skip_unnamed_devices=data['skip_unnamed_devices'],
+                reuse_source_devices=data['reuse_source_devices'],
+                create_cables=data['create_cables'],
                 user=request.user,
             )
         except ValidationError as exc:
@@ -177,6 +186,8 @@ class RackConceptViewSet(NetBoxModelViewSet):
         return Response({
             'racks': [{'id': r.pk, 'name': r.name, 'url': r.get_absolute_url()} for r in racks],
             'device_count': len(devices),
+            'reused_devices': [{'id': d.pk, 'name': d.name, 'url': d.get_absolute_url()} for d in reused],
+            'cables': cables,
             'warnings': warnings,
         }, status=status.HTTP_201_CREATED)
 
