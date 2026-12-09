@@ -1061,3 +1061,6 @@ msgstr ""
 
 msgid "%(device)s: %(details)s"
 msgstr "%(device)s: %(details)s"
+
+msgid "%(device)s matches %(count)s existing devices by name, so a new device is created."
+msgstr "%(device)s passt dem Namen nach zu %(count)s vorhandenen Geräten, daher wird ein neues Gerät angelegt."

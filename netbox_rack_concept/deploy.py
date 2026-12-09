@@ -407,9 +407,44 @@ def required_permissions(create_devices=True, reuse_source_devices=True, create_
     return perms
 
 
-def count_reusable(planned):
+def count_reusable(planned, site=None):
     """How many of the deployable devices would move an existing device instead of creating one."""
-    return len({d.source_device_id for d in planned if d.source_device_id and _can_reuse(d)})
+    return len(match_existing_devices(planned, site)[0])
+
+
+def match_existing_devices(planned, site=None):
+    """
+    Pick the real device each planned device takes over, as ({planned pk: Device}, warnings).
+    The device it was copied from comes first. Without a usable one, an existing device
+    with the same name and device type is taken, wherever it is now - preferring one at
+    `site` when the name exists more than once. A real device is only ever taken once.
+    """
+    matches, warnings, used = {}, [], set()
+
+    for planned_device in planned:
+        if _can_reuse(planned_device) and planned_device.source_device_id not in used:
+            matches[planned_device.pk] = planned_device.source_device
+            used.add(planned_device.source_device_id)
+
+    for planned_device in planned:
+        if planned_device.pk in matches or not planned_device.name or planned_device.device_type_id is None:
+            continue
+        candidates = list(
+            Device.objects.filter(name__iexact=planned_device.name, device_type=planned_device.device_type_id)
+            .exclude(pk__in=used).select_related('site', 'rack')
+        )
+        if len(candidates) > 1 and site is not None:
+            candidates = [d for d in candidates if d.site_id == site.pk] or candidates
+        if len(candidates) == 1:
+            matches[planned_device.pk] = candidates[0]
+            used.add(candidates[0].pk)
+        elif len(candidates) > 1:
+            warnings.append(
+                _('%(device)s matches %(count)s existing devices by name, so a new device is created.')
+                % {'device': planned_device, 'count': len(candidates)}
+            )
+
+    return matches, warnings
 
 
 def _can_reuse(planned_device):
@@ -441,13 +476,12 @@ def _clean_device(device, planned_device):
         )
 
 
-def _place_reused_device(planned_device, name, rack, site, location, tenant, concept):
+def _place_reused_device(device, planned_device, name, rack, site, location, tenant, concept):
     """
     Move the real device a planned device was copied from into `rack` and bring it in
     line with the plan, instead of creating a duplicate. Its status, components and
     cables stay as they are; cables are reconciled afterwards.
     """
-    device = planned_device.source_device
     device.name = name or device.name
     device.role = planned_device.role
     device.platform = planned_device.platform
@@ -595,8 +629,8 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
     """
     Materialise the blueprint as one real rack per name in `rack_names`.
 
-    With reuse_source_devices, a planned device that was copied from a real device is
-    deployed by moving that very device into the first rack and adapting it, rather than
+    With reuse_source_devices, a planned device that was copied from a real device (or,
+    failing that, shares name and device type with exactly one) is deployed by moving that very device into the first rack and adapting it, rather than
     by creating a duplicate; its cables are taken over where the plan still wants them.
     Later racks get new devices. With create_cables, the concept's cables become real
     cables.
@@ -608,18 +642,14 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
     device_status = config.get('deployed_device_status', 'planned')
 
     planned, warnings = validate_deployment(concept, create_devices, skip_unnamed_devices)
+    matches = {}
     if reuse_source_devices:
-        for planned_device in planned:
-            if planned_device.source_device_id and not _can_reuse(planned_device):
-                warnings.append(
-                    _('%(device)s now has a different device type than %(source)s, so a new device is created.')
-                    % {'device': planned_device, 'source': planned_device.source_device}
-                )
+        matches, match_warnings = match_existing_devices(planned, site)
+        warnings.extend(match_warnings)
 
     racks = []
     created_devices = []
     reused_devices = []
-    used_sources = set()
     cable_summary = {'created': 0, 'kept': 0, 'removed': 0, 'skipped': 0}
 
     for rack_name in rack_names:
@@ -652,15 +682,13 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
                 name = device_name_pattern.format(rack=rack_name, name=planned_device.name)
             return name
 
-        # Existing devices first: each real device can only end up in one rack.
+        # Existing devices first, and only into the first rack: each can end up in one rack only.
         for planned_device in planned:
-            if not (reuse_source_devices and _can_reuse(planned_device)):
+            existing = matches.pop(planned_device.pk, None)
+            if existing is None:
                 continue
-            if planned_device.source_device_id in used_sources:
-                continue
-            used_sources.add(planned_device.source_device_id)
             device = _place_reused_device(
-                planned_device, name_for(planned_device), rack, site, location, tenant, concept
+                existing, planned_device, name_for(planned_device), rack, site, location, tenant, concept
             )
             device_map[planned_device.pk] = device
             reused_here.append(device)

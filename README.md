@@ -241,7 +241,11 @@ real device every planned device came from. With **Reuse existing devices** (on 
 default), deploying moves those very devices into the first new rack and adapts
 them (name, role, platform, tenant, position, face, partial width), instead of
 creating duplicates. Their status, interfaces, IP addresses and other data stay as
-they are. If the device type was changed in the concept, a new device is created.
+they are. A planned device without a usable source device (added by hand, or its
+device type changed) takes over an existing device with the same name and device
+type instead, regardless of its current site, location or rack; if the name exists
+more than once, the one at the target site is preferred, otherwise a new device is
+created.
 When deploying several racks, only the first one takes over the existing devices.
 
 With **Create cables** (on by default), the concept's cables become real cables:

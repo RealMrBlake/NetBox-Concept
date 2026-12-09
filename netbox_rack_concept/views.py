@@ -718,7 +718,7 @@ class RackConceptDeployView(ObjectPermissionRequiredMixin, View):
             'object': concept,
             'form': form,
             'deployable_count': len(deployable),
-            'reusable_count': deploy.count_reusable(deployable),
+            'reusable_count': deploy.count_reusable(deployable, concept.default_site),
             'warnings': warnings,
             'return_url': concept.get_absolute_url(),
         }

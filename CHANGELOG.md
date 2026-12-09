@@ -8,6 +8,9 @@
 - Concept cables are now deployed as real cables (option "Create cables", `create_cables`).
   Existing cables of reused devices are kept when they match the concept, and removed when
   the concept cables those ports differently.
+- A planned device without a usable source device takes over an existing device with the same
+  name and device type, wherever it currently is (site, location, rack).
+- Deploy errors name the planned device and, for name clashes, the existing device.
 - Deployment now also checks `dcim.add_device`, `dcim.change_device` and the cable permissions.
 - Fix: the German translation of the device count on the deploy page was never shown.
 

@@ -150,7 +150,7 @@ class RackConceptViewSet(NetBoxModelViewSet):
         )
 
         if data['dry_run']:
-            reusable = deploy_utils.count_reusable(planned) if data['reuse_source_devices'] else 0
+            reusable = deploy_utils.count_reusable(planned, data['site']) if data['reuse_source_devices'] else 0
             return Response({
                 'dry_run': True,
                 'racks': data['rack_names'],
