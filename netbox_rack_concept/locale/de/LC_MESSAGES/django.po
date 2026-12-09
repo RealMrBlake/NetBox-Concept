@@ -1050,3 +1050,14 @@ msgstr "Kabel %(cable)s führt zu einem Gerät außerhalb des Rollouts und wurde
 
 msgid "You do not have permission to deploy this concept: %(perms)s"
 msgstr "Keine Berechtigung, dieses Konzept auszurollen: %(perms)s"
+
+msgid ""
+"the name %(name)s is already used by %(device)s (rack: %(rack)s) at this "
+"site and tenant. Rename one of them, or set a device name pattern."
+msgstr ""
+"der Name %(name)s wird an diesem Standort für diesen Mandanten bereits von "
+"%(device)s (Rack: %(rack)s) verwendet. Eines der beiden umbenennen oder ein "
+"Namensmuster setzen."
+
+msgid "%(device)s: %(details)s"
+msgstr "%(device)s: %(details)s"

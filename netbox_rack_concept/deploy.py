@@ -418,6 +418,29 @@ def _can_reuse(planned_device):
     return source is not None and source.device_type_id == planned_device.device_type_id
 
 
+def _clean_device(device, planned_device):
+    """
+    full_clean() a real device, but say which planned device failed and, for a name
+    clash, which existing device already holds the name - NetBox's own message names neither.
+    """
+    try:
+        device.full_clean()
+    except ValidationError as exc:
+        details = '; '.join(exc.messages)
+        if device.name:
+            clash = Device.objects.filter(
+                name__iexact=device.name, site=device.site, tenant=device.tenant
+            ).exclude(pk=device.pk).select_related('rack').first()
+            if clash is not None:
+                details = _(
+                    'the name %(name)s is already used by %(device)s (rack: %(rack)s) at this site and tenant. '
+                    'Rename one of them, or set a device name pattern.'
+                ) % {'name': device.name, 'device': f'{clash} (ID {clash.pk})', 'rack': clash.rack or '-'}
+        raise ValidationError(
+            _('%(device)s: %(details)s') % {'device': planned_device, 'details': details}
+        )
+
+
 def _place_reused_device(planned_device, name, rack, site, location, tenant, concept):
     """
     Move the real device a planned device was copied from into `rack` and bring it in
@@ -437,7 +460,7 @@ def _place_reused_device(planned_device, name, rack, site, location, tenant, con
     device.serial = planned_device.serial or device.serial
     device.description = planned_device.description or device.description
     stage_partial_width(device, planned_device)
-    device.full_clean()
+    _clean_device(device, planned_device)
     device.save()
     apply_partial_width(device, planned_device, reset=True)
     return device
@@ -661,7 +684,7 @@ def deploy_concept(concept, rack_names, site, location=None, tenant=None, create
                 description=planned_device.description,
             )
             stage_partial_width(device, planned_device)
-            device.full_clean()
+            _clean_device(device, planned_device)
             device.save()
             apply_partial_width(device, planned_device)
             device_map[planned_device.pk] = device
