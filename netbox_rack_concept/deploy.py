@@ -471,6 +471,16 @@ def _clean_device(device, planned_device):
                     'the name %(name)s is already used by %(device)s (rack: %(rack)s) at this site and tenant. '
                     'Rename one of them, or set a device name pattern.'
                 ) % {'name': device.name, 'device': f'{clash} (ID {clash.pk})', 'rack': clash.rack or '-'}
+                if clash.device_type_id != planned_device.device_type_id:
+                    details += ' ' + _(
+                        'It was not taken over because its device type (%(existing)s) differs from the '
+                        'planned one (%(planned)s).'
+                    ) % {'existing': clash.device_type, 'planned': planned_device.device_type}
+                else:
+                    details += ' ' + _(
+                        'It was not taken over because another planned device already takes it over, or '
+                        '"Reuse existing devices" is off.'
+                    )
         raise ValidationError(
             _('%(device)s: %(details)s') % {'device': planned_device, 'details': details}
         )
